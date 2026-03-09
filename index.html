@@ -111,6 +111,34 @@
   .del-row{background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;padding:0;text-align:center;line-height:1;transition:color 0.15s}
   .del-row:hover{color:var(--danger)}
   @media(max-width:400px){.form-row{flex-direction:column}}
+
+  /* ─── MODAL EDITAR ─── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:500;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.2s}
+  .modal-overlay.open{opacity:1;pointer-events:all}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:12px 12px 0 0;padding:20px;width:100%;max-width:640px;transform:translateY(100%);transition:transform 0.25s ease}
+  .modal-overlay.open .modal{transform:translateY(0)}
+  .modal-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;color:var(--accent);margin-bottom:16px;display:flex;justify-content:space-between;align-items:center}
+  .modal-close{background:transparent;border:none;color:var(--text-muted);font-size:22px;cursor:pointer;line-height:1;padding:0}
+
+  /* ─── NOTA DEL DÍA ─── */
+  .nota-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:16px}
+  .nota-textarea{background:transparent;border:none;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;width:100%;resize:none;outline:none;min-height:60px;line-height:1.5}
+  .nota-textarea::placeholder{color:var(--text-muted)}
+
+  /* ─── COMPARATIVO ─── */
+  .comp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .comp-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px}
+  .comp-label{font-size:9px;font-family:'DM Mono',monospace;letter-spacing:1px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px}
+  .comp-val{font-family:'Bebas Neue',sans-serif;font-size:24px;line-height:1}
+  .comp-delta{font-size:11px;font-family:'DM Mono',monospace;margin-top:3px}
+  .delta-pos{color:var(--success)} .delta-neg{color:var(--danger)} .delta-neu{color:var(--text-muted)}
+  .comp-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}
+  .comp-row:last-child{border-bottom:none}
+  .comp-row-label{color:var(--text-muted);font-family:'DM Mono',monospace;font-size:11px}
+
+  /* ─── EXPORT BTN ─── */
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text-muted);padding:9px 16px;border-radius:6px;font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;letter-spacing:1px;transition:all 0.15s;text-transform:uppercase}
+  .btn-outline:hover{border-color:var(--accent);color:var(--accent)}
 </style>
 </head>
 <body>
@@ -134,6 +162,7 @@
   <div class="tab" onclick="showTab('ventas')">Ventas</div>
   <div class="tab" onclick="showTab('gastos')">Gastos</div>
   <div class="tab" onclick="showTab('log')">Bitácora</div>
+  <div class="tab" onclick="showTab('comp')">Comparativo</div>
   <div class="tab" onclick="showTab('nomina')">Nómina</div>
 </div>
 
@@ -183,6 +212,18 @@
     <div id="dash-categorias" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px"></div>
     <div style="margin-top:16px;text-align:center">
       <button class="btn-danger" onclick="confirmarReset()">Reiniciar Semana</button>
+    </div>
+
+    <!-- NOTA DEL DÍA -->
+    <div style="margin-top:16px">
+      <div class="section-title" style="margin-bottom:8px">
+        Nota del Fin de Semana
+        <button class="btn-outline" onclick="exportarCSV()" style="font-size:10px;padding:5px 12px">⬇ Exportar CSV</button>
+      </div>
+      <div class="nota-box">
+        <textarea class="nota-textarea" id="nota-texto" placeholder="Anota observaciones del fin de semana: clima, incidentes, ideas, pedidos especiales..." rows="3" oninput="autoSaveNota()"></textarea>
+      </div>
+      <div style="font-size:10px;font-family:'DM Mono',monospace;color:var(--text-muted);text-align:right" id="nota-status">Sin guardar</div>
     </div>
   </div>
 
@@ -286,7 +327,71 @@
     <div id="log-empty" class="empty-state" style="display:none">Sin movimientos registrados.</div>
   </div>
 
-  <!-- NÓMINA -->
+  <!-- COMPARATIVO -->
+  <div id="sec-comp" class="section">
+    <div class="semana-ctrl">
+      <label>Semana A</label>
+      <input type="date" id="comp-date-a" onchange="renderComparativo()">
+    </div>
+    <div class="semana-ctrl" style="margin-top:-8px">
+      <label>Semana B</label>
+      <input type="date" id="comp-date-b" onchange="renderComparativo()">
+    </div>
+    <div id="comp-content"><div class="empty-state">Selecciona dos semanas para comparar</div></div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- MODAL EDITAR -->
+<div class="modal-overlay" id="edit-modal" onclick="cerrarEditar(event)">
+  <div class="modal">
+    <div class="modal-title">
+      EDITAR MOVIMIENTO
+      <button class="modal-close" onclick="cerrarEditarBtn()">×</button>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Concepto</label>
+        <input type="text" id="edit-concepto">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Monto $</label>
+        <input type="number" id="edit-monto" min="0" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Día</label>
+        <select id="edit-day">
+          <option value="Sábado">Sábado</option>
+          <option value="Domingo">Domingo</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Categoría</label>
+        <select id="edit-cat">
+          <option value="Venta">Venta</option>
+          <option value="Inversión">Inversión</option>
+          <option value="Gastos Operativos">Gastos Operativos</option>
+          <option value="Gastos Personales">Gastos Personales</option>
+          <option value="Nómina">Nómina</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Pago</label>
+        <select id="edit-pago">
+          <option value="Efectivo">Efectivo</option>
+          <option value="Transferencia">Transferencia</option>
+          <option value="Terminal">Terminal</option>
+          <option value="DiDi">DiDi</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" style="margin-top:12px" onclick="guardarEdicion()">Guardar Cambios →</button>
+  </div>
+</div>
   <div id="sec-nomina" class="section">
     <div class="section-title">Nómina del Fin de Semana</div>
     <div id="nomina-list"></div>
@@ -306,7 +411,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getFirestore, collection, doc, addDoc, deleteDoc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, deleteDoc, setDoc, getDoc, updateDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCFHVdz25PJAy8wNefiQGrt_DM2nZ_11e0",
@@ -412,6 +517,7 @@ window.cambiarSemana = async function() {
   if(!v) return;
   state.semanaId = getSemanaId(v);
   await loadNomina();
+  await loadNota();
   subscribeEntries();
 };
 
@@ -419,7 +525,7 @@ window.cambiarSemana = async function() {
 window.showTab = function(tab) {
   document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
-  const tabs=['dash','ventas','gastos','log','nomina'];
+  const tabs=['dash','ventas','gastos','log','comp','nomina'];
   document.querySelectorAll('.tab')[tabs.indexOf(tab)].classList.add('active');
   document.getElementById('sec-'+tab).classList.add('active');
   if(tab==='ventas') renderVentas();
@@ -615,7 +721,10 @@ window.renderLog = function() {
     </div>
     <div style="text-align:right">
       <div class="le-amount ${e.type}">${e.type==='ingreso'?'+':'-'}${fmt(e.monto)}</div>
-      <button class="btn-danger" style="margin-top:4px;font-size:9px;padding:2px 6px" onclick="borrarEntry('${e._id}')">✕</button>
+      <div style="display:flex;gap:4px;margin-top:4px;justify-content:flex-end">
+        <button class="btn-outline" style="font-size:9px;padding:2px 8px" onclick="abrirEditar('${e._id}')">✎</button>
+        <button class="btn-danger" style="font-size:9px;padding:2px 6px" onclick="borrarEntry('${e._id}')">✕</button>
+      </div>
     </div>`;
     list.appendChild(d);
   });
@@ -623,6 +732,45 @@ window.renderLog = function() {
 window.borrarEntry = async function(id) {
   if(!confirm('¿Eliminar este movimiento?')) return;
   await removeEntry(id);
+};
+
+// ─── EDITAR ENTRADA ──────────────────────────────────────────
+let editingId = null;
+window.abrirEditar = function(id) {
+  const e = state.entries.find(x=>x._id===id);
+  if(!e) return;
+  editingId = id;
+  document.getElementById('edit-concepto').value = e.concepto || '';
+  document.getElementById('edit-monto').value = e.monto || '';
+  document.getElementById('edit-day').value = e.day || 'Sábado';
+  document.getElementById('edit-cat').value = e.categoria || 'Inversión';
+  document.getElementById('edit-pago').value = e.pago || 'Efectivo';
+  document.getElementById('edit-modal').classList.add('open');
+};
+window.cerrarEditar = function(e) {
+  if(e.target === document.getElementById('edit-modal')) cerrarEditarBtn();
+};
+window.cerrarEditarBtn = function() {
+  document.getElementById('edit-modal').classList.remove('open');
+  editingId = null;
+};
+window.guardarEdicion = async function() {
+  if(!editingId) return;
+  const updates = {
+    concepto: document.getElementById('edit-concepto').value.trim(),
+    monto: parseFloat(document.getElementById('edit-monto').value) || 0,
+    day: document.getElementById('edit-day').value,
+    categoria: document.getElementById('edit-cat').value,
+    pago: document.getElementById('edit-pago').value,
+  };
+  if(!updates.concepto || !updates.monto) { toast('⚠️ Completa concepto y monto'); return; }
+  sync('syncing');
+  try {
+    await updateDoc(doc(db, state.semanaId,'data','entries', editingId), updates);
+    sync('synced');
+    toast('✓ Movimiento actualizado');
+    cerrarEditarBtn();
+  } catch(err) { sync('error'); toast('⚠️ Error al actualizar'); }
 };
 
 // ─── NÓMINA ──────────────────────────────────────────────────
@@ -706,6 +854,128 @@ function renderDash() {
   if(!hasAny) dCat.innerHTML='<div class="empty-state">Sin gastos registrados</div>';
 }
 
+// ─── NOTA DEL DÍA ────────────────────────────────────────────
+let notaTimer = null;
+window.autoSaveNota = function() {
+  document.getElementById('nota-status').textContent = 'Guardando...';
+  clearTimeout(notaTimer);
+  notaTimer = setTimeout(guardarNota, 1200);
+};
+async function guardarNota() {
+  const texto = document.getElementById('nota-texto').value;
+  try {
+    await setDoc(doc(db, state.semanaId, 'nota'), { texto, updatedAt: Date.now() });
+    document.getElementById('nota-status').textContent = '✓ Guardado';
+  } catch(e) { document.getElementById('nota-status').textContent = '⚠️ Error'; }
+}
+async function loadNota() {
+  try {
+    const snap = await getDoc(doc(db, state.semanaId, 'nota'));
+    const txt = snap.exists() ? snap.data().texto : '';
+    document.getElementById('nota-texto').value = txt;
+    document.getElementById('nota-status').textContent = txt ? '✓ Guardado' : 'Sin nota';
+  } catch(e) {}
+}
+
+// ─── EXPORTAR CSV ─────────────────────────────────────────────
+window.exportarCSV = function() {
+  if(!state.entries.length){ toast('⚠️ No hay datos para exportar'); return; }
+  const rows = [['Tipo','Concepto','Detalle','Categoría','Monto','Pago','Día','Hora']];
+  [...state.entries].sort((a,b)=>a.createdAt-b.createdAt).forEach(e=>{
+    rows.push([e.type, e.concepto, e.detalle||'', e.categoria, e.monto, e.pago, e.day, e.ts]);
+  });
+  const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url;
+  a.download = `chkncrnr_${state.semanaId}.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  toast('✓ CSV descargado');
+};
+
+// ─── COMPARATIVO ─────────────────────────────────────────────
+async function fetchSemanaData(semId) {
+  try {
+    const snap = await getDocs(collection(db, semId, 'data', 'entries'));
+    return snap.docs.map(d=>({...d.data(),_id:d.id}));
+  } catch(e) { return []; }
+}
+function calcResumen(entries) {
+  let ing=0, gas=0, pollos=0, papas=0;
+  entries.forEach(e=>{
+    if(e.type==='ingreso') {
+      ing += e.monto;
+      const m = e.concepto.match(/(\d+)x Pollo/); if(m) pollos+=parseInt(m[1]);
+      const p = e.concepto.match(/(\d+)x Papas/); if(p) papas+=parseInt(p[1]);
+    } else gas += e.monto;
+  });
+  return { ing, gas, util: ing-gas, pollos, papas };
+}
+window.renderComparativo = async function() {
+  const dateA = document.getElementById('comp-date-a').value;
+  const dateB = document.getElementById('comp-date-b').value;
+  if(!dateA || !dateB) return;
+  const idA = getSemanaId(dateA), idB = getSemanaId(dateB);
+  const cont = document.getElementById('comp-content');
+  cont.innerHTML = '<div class="empty-state">Cargando...</div>';
+  const [dataA, dataB] = await Promise.all([fetchSemanaData(idA), fetchSemanaData(idB)]);
+  const a = calcResumen(dataA), b = calcResumen(dataB);
+
+  function delta(valA, valB, money=true) {
+    const diff = valA - valB;
+    const pct = valB !== 0 ? ((diff/Math.abs(valB))*100).toFixed(0) : '—';
+    const cls = diff >= 0 ? 'delta-pos' : 'delta-neg';
+    const sign = diff >= 0 ? '▲' : '▼';
+    return `<span class="${cls}">${sign} ${money?fmt(Math.abs(diff)):Math.abs(diff)} (${pct}%)</span>`;
+  }
+
+  const labelA = idA.replace('semana_','').replace(/(\d{4})(\d{2})(\d{2})/,'$3/$2/$1');
+  const labelB = idB.replace('semana_','').replace(/(\d{4})(\d{2})(\d{2})/,'$3/$2/$1');
+
+  cont.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;font-family:'DM Mono',monospace;font-size:10px">
+      <div style="background:rgba(232,160,32,0.1);border:1px solid var(--accent);border-radius:6px;padding:8px;text-align:center;color:var(--accent);letter-spacing:1px">SEMANA A<br><span style="font-size:12px">${labelA}</span></div>
+      <div style="background:rgba(90,142,200,0.1);border:1px solid var(--dom);border-radius:6px;padding:8px;text-align:center;color:var(--dom);letter-spacing:1px">SEMANA B<br><span style="font-size:12px">${labelB}</span></div>
+    </div>
+    <div class="comp-grid">
+      <div class="comp-card">
+        <div class="comp-label">Utilidad A</div>
+        <div class="comp-val" style="color:${a.util>=0?'var(--success)':'var(--danger)'}">${fmt(a.util)}</div>
+        <div class="comp-delta">${delta(a.util, b.util)}</div>
+      </div>
+      <div class="comp-card">
+        <div class="comp-label">Utilidad B</div>
+        <div class="comp-val" style="color:${b.util>=0?'var(--success)':'var(--danger)'}">${fmt(b.util)}</div>
+      </div>
+    </div>
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px">
+      <div class="comp-row">
+        <span class="comp-row-label">Ingresos</span>
+        <span>${fmt(a.ing)} vs ${fmt(b.ing)} &nbsp; ${delta(a.ing,b.ing)}</span>
+      </div>
+      <div class="comp-row">
+        <span class="comp-row-label">Gastos</span>
+        <span>${fmt(a.gas)} vs ${fmt(b.gas)} &nbsp; ${delta(b.gas,a.gas)}</span>
+      </div>
+      <div class="comp-row">
+        <span class="comp-row-label">Pollos vendidos</span>
+        <span>${a.pollos} vs ${b.pollos} &nbsp; ${delta(a.pollos,b.pollos,false)}</span>
+      </div>
+      <div class="comp-row">
+        <span class="comp-row-label">Papas vendidas</span>
+        <span>${a.papas} vs ${b.papas} &nbsp; ${delta(a.papas,b.papas,false)}</span>
+      </div>
+      <div class="comp-row">
+        <span class="comp-row-label">Margen bruto A</span>
+        <span style="color:var(--accent)">${a.ing>0?(((a.util/a.ing)*100).toFixed(1))+'%':'—'}</span>
+      </div>
+      <div class="comp-row">
+        <span class="comp-row-label">Margen bruto B</span>
+        <span style="color:var(--dom)">${b.ing>0?(((b.util/b.ing)*100).toFixed(1))+'%':'—'}</span>
+      </div>
+    </div>`;
+};
+
 // ─── RESET ───────────────────────────────────────────────────
 window.confirmarReset = function() {
   if(!confirm('¿Eliminar todos los movimientos de esta semana? No se puede deshacer.')) return;
@@ -727,8 +997,13 @@ async function init() {
   state.semanaId = getSemanaId(sat);
   const today = new Date().getDay();
   if(today===0) setDay('Domingo');
+  // Comparativo: semana actual vs semana anterior
+  document.getElementById('comp-date-a').value = sat;
+  const prevSat = new Date(sat+'T12:00:00'); prevSat.setDate(prevSat.getDate()-7);
+  document.getElementById('comp-date-b').value = prevSat.toISOString().split('T')[0];
   renderGastos();
   await loadNomina();
+  await loadNota();
   subscribeEntries();
   document.getElementById('loading').classList.add('hidden');
 }
