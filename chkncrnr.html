@@ -102,7 +102,15 @@
   .semana-ctrl label{font-size:10px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
   .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;transition:transform 0.3s ease;z-index:999;white-space:nowrap}
   .toast.show{transform:translateX(-50%) translateY(0)}
-  @media(max-width:400px){.quick-grid{grid-template-columns:repeat(2,1fr)}.form-row{flex-direction:column}}
+  .gasto-row{display:grid;grid-template-columns:1fr 70px 80px 72px 36px;gap:0;padding:6px 10px;border-bottom:1px solid var(--border);align-items:center}
+  .gasto-row:last-child{border-bottom:none}
+  .gasto-row input{background:transparent;border:none;color:var(--text);padding:4px;font-family:'DM Sans',sans-serif;font-size:13px;width:100%;outline:none;border-bottom:1px solid transparent;transition:border-color 0.15s}
+  .gasto-row input:focus{border-bottom-color:var(--accent)}
+  .gasto-row input.num{text-align:right;font-family:'DM Mono',monospace;font-size:12px}
+  .row-total{font-family:'Bebas Neue',sans-serif;font-size:16px;color:var(--danger);text-align:right;padding-right:4px}
+  .del-row{background:transparent;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;padding:0;text-align:center;line-height:1;transition:color 0.15s}
+  .del-row:hover{color:var(--danger)}
+  @media(max-width:400px){.form-row{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -204,51 +212,62 @@
   <!-- GASTOS -->
   <div id="sec-gastos" class="section">
     <div class="section-title">
-      Registrar Gasto
+      Registrar Gastos
       <span id="gasto-day-badge" class="badge badge-sab">SÁBADO</span>
     </div>
-    <div style="margin-bottom:12px">
-      <div class="form-label" style="margin-bottom:8px">Inversión (Insumos)</div>
-      <div class="quick-grid" id="quick-inversion"></div>
-    </div>
-    <div style="margin-bottom:12px">
-      <div class="form-label" style="margin-bottom:8px">Gastos Operativos</div>
-      <div class="quick-grid" id="quick-operativos"></div>
-    </div>
-    <div class="divider"></div>
-    <div class="section-title" style="font-size:13px">Gasto Personalizado</div>
-    <div class="gasto-form">
-      <div class="form-row">
-        <div class="form-group">
-          <label class="form-label">Concepto</label>
-          <input type="text" id="g-concepto" placeholder="ej. Carbón, Gas...">
-        </div>
-        <div class="form-group" style="max-width:110px">
-          <label class="form-label">Monto ($)</label>
-          <input type="number" id="g-monto" placeholder="0" min="0">
-        </div>
-      </div>
+
+    <!-- Categoría y pago global -->
+    <div class="gasto-form" style="margin-bottom:12px">
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Categoría</label>
-          <select id="g-categoria">
+          <select id="g-categoria" onchange="renderGastoRows()">
             <option value="Inversión">🥩 Inversión</option>
             <option value="Gastos Operativos">⚙️ Gastos Operativos</option>
             <option value="Gastos Personales">👤 Gastos Personales</option>
             <option value="Nómina">💰 Nómina</option>
           </select>
         </div>
-        <div class="form-group" style="max-width:130px">
+        <div class="form-group" style="max-width:140px">
           <label class="form-label">Forma de Pago</label>
           <select id="g-pago">
-            <option value="Efectivo">Efectivo</option>
-            <option value="Transferencia">Transferencia</option>
-            <option value="Terminal">Terminal</option>
+            <option value="Efectivo">💵 Efectivo</option>
+            <option value="Transferencia">📱 Transferencia</option>
+            <option value="Terminal">💳 Terminal</option>
           </select>
         </div>
       </div>
-      <button class="btn-primary" onclick="registrarGasto()">Registrar Gasto →</button>
     </div>
+
+    <!-- Tabla de renglones -->
+    <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px">
+      <!-- Encabezados -->
+      <div style="display:grid;grid-template-columns:1fr 70px 80px 72px 36px;gap:0;background:var(--surface2);border-bottom:1px solid var(--border);padding:6px 10px">
+        <span style="font-size:9px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase">Concepto</span>
+        <span style="font-size:9px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;text-align:center">Cant.</span>
+        <span style="font-size:9px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;text-align:center">$/Unidad</span>
+        <span style="font-size:9px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;text-align:right">Total</span>
+        <span></span>
+      </div>
+      <!-- Renglones dinámicos -->
+      <div id="gasto-rows"></div>
+    </div>
+
+    <!-- Botón agregar renglón -->
+    <button onclick="addGastoRow()" style="width:100%;background:transparent;border:1px dashed var(--border);color:var(--text-muted);padding:9px;border-radius:6px;font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;letter-spacing:1px;margin-bottom:12px;transition:all 0.15s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text-muted)'">
+      + AGREGAR RENGLÓN
+    </button>
+
+    <!-- Total y guardar -->
+    <div style="display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:12px">
+      <div>
+        <div style="font-size:10px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase">Total a registrar</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--danger)" id="g-total-preview">$0</div>
+      </div>
+      <div style="font-size:11px;font-family:'DM Mono',monospace;color:var(--text-muted)" id="g-rows-count">0 conceptos</div>
+    </div>
+
+    <button class="btn-primary" onclick="registrarGastos()">Guardar Todos los Gastos →</button>
   </div>
 
   <!-- BITÁCORA -->
@@ -456,34 +475,119 @@ window.registrarVenta = async function() {
 };
 
 // ─── GASTOS ──────────────────────────────────────────────────
+let gastoRows = [];
+let rowIdCounter = 0;
+
+// Sugerencias por categoría
+const SUGERENCIAS = {
+  'Inversión': ['Pollo','Jamón','Tocino','Chorizo','Q. Manchego','Q. Crema','Crema','Mantequilla','Papa','Jitomate','Tomate','Zanahoria','Cebolla','Champiñón','Jalapeño','Ajo','Guajillo','Pasilla','Ancho','Leche','Arroz','Spaghetti','Aceite','Caldo Pollo','Tortillas','Refresco','Camarón'],
+  'Gastos Operativos': ['Carbón','Gas','Servilletas','Bolsas','Aluminio','Jabón','Trapos','Agua','Uber/Taxi','Tienda','Cafetería'],
+  'Gastos Personales': ['Comida','Transporte','Dulces','Salida','Pechuga','Pierna y Muslo'],
+  'Nómina': ['Natty','Fernanda','Itzvan','Natalie'],
+};
+const UNIDADES = ['pza','kg','g','lt','ml','paquete','bolsa','caja'];
+
+window.renderGastoRows = function() {
+  const cont = document.getElementById('gasto-rows');
+  cont.innerHTML = '';
+  if(gastoRows.length === 0) {
+    cont.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:12px;font-family:\'DM Mono\',monospace">Agrega renglones con el botón de abajo</div>';
+    document.getElementById('g-total-preview').textContent = '$0';
+    document.getElementById('g-rows-count').textContent = '0 conceptos';
+    return;
+  }
+  gastoRows.forEach((row,i) => {
+    const div = document.createElement('div');
+    div.className = 'gasto-row';
+    const cat = document.getElementById('g-categoria').value;
+    const sugs = (SUGERENCIAS[cat]||[]).map(s=>`<option value="${s}">${s}</option>`).join('');
+    const unidOpts = UNIDADES.map(u=>`<option value="${u}" ${u===row.unidad?'selected':''}>${u}</option>`).join('');
+    div.innerHTML = `
+      <div style="position:relative">
+        <input type="text" list="sugs-${row.id}" placeholder="Concepto..." value="${row.concepto}" 
+          oninput="updateRow(${i},'concepto',this.value)" style="font-size:13px">
+        <datalist id="sugs-${row.id}">${sugs}</datalist>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:2px">
+        <input type="number" class="num" placeholder="0" value="${row.cantidad||''}" min="0" step="0.01"
+          oninput="updateRow(${i},'cantidad',this.value)" style="font-size:12px">
+        <select style="background:transparent;border:none;color:var(--text-muted);font-family:'DM Mono',monospace;font-size:9px;cursor:pointer;outline:none;width:100%;text-align:center" onchange="updateRow(${i},'unidad',this.value)">
+          ${unidOpts}
+        </select>
+      </div>
+      <input type="number" class="num" placeholder="0.00" value="${row.precio||''}" min="0" step="0.01"
+        oninput="updateRow(${i},'precio',this.value)">
+      <div class="row-total" id="rt-${row.id}">${row.total>0?fmt(row.total):'—'}</div>
+      <button class="del-row" onclick="removeRow(${i})">×</button>`;
+    cont.appendChild(div);
+  });
+  recalcTotal();
+};
+
+window.updateRow = function(i, field, val) {
+  if(!gastoRows[i]) return;
+  gastoRows[i][field] = val;
+  if(field==='cantidad'||field==='precio') {
+    const cant = parseFloat(gastoRows[i].cantidad)||0;
+    const precio = parseFloat(gastoRows[i].precio)||0;
+    gastoRows[i].total = cant * precio;
+    const el = document.getElementById('rt-'+gastoRows[i].id);
+    if(el) el.textContent = gastoRows[i].total>0 ? fmt(gastoRows[i].total) : '—';
+  }
+  recalcTotal();
+};
+
+function recalcTotal() {
+  const total = gastoRows.reduce((s,r)=>s+(r.total||0),0);
+  const valid = gastoRows.filter(r=>r.concepto&&r.total>0).length;
+  document.getElementById('g-total-preview').textContent = fmt(total);
+  document.getElementById('g-rows-count').textContent = `${valid} concepto${valid!==1?'s':''}`;
+}
+
+window.addGastoRow = function() {
+  gastoRows.push({id: rowIdCounter++, concepto:'', cantidad:'', precio:'', unidad:'kg', total:0});
+  renderGastoRows();
+  // Focus en el último input de concepto
+  setTimeout(()=>{
+    const inputs = document.querySelectorAll('#gasto-rows .gasto-row input[type="text"]');
+    if(inputs.length) inputs[inputs.length-1].focus();
+  },50);
+};
+
+window.removeRow = function(i) {
+  gastoRows.splice(i,1);
+  renderGastoRows();
+};
+
 function renderGastos() {
-  const buildGrid = (ids,items,cat) => {
-    const g=document.getElementById(ids); g.innerHTML='';
-    items.forEach(name=>{
-      const b=document.createElement('button'); b.className='quick-btn';
-      b.innerHTML=`<span class="qb-name">${name}</span><span class="qb-cat">${cat}</span>`;
-      b.onclick=()=>quickGasto(name,cat==='INVERSIÓN'?'Inversión':'Gastos Operativos');
-      g.appendChild(b);
+  gastoRows = [];
+  rowIdCounter = 0;
+  renderGastoRows();
+}
+
+window.registrarGastos = async function() {
+  const validos = gastoRows.filter(r=>r.concepto.trim()&&r.total>0);
+  if(!validos.length){toast('⚠️ Agrega al menos un concepto con monto');return;}
+  const cat = document.getElementById('g-categoria').value;
+  const pago = document.getElementById('g-pago').value;
+  const ts = new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'});
+  let guardados = 0;
+  for(const r of validos) {
+    const detalle = r.cantidad ? `${r.cantidad} ${r.unidad} × $${r.precio}` : '';
+    await addEntry({
+      type:'egreso',
+      concepto: r.concepto.trim(),
+      detalle,
+      categoria: cat,
+      monto: r.total,
+      pago, day: state.currentDay,
+      ts, createdAt: Date.now()
     });
-  };
-  buildGrid('quick-inversion',QUICK_INV,'INVERSIÓN');
-  buildGrid('quick-operativos',QUICK_OP,'OPERATIVO');
-}
-async function quickGasto(name,cat) {
-  const m=parseFloat(prompt(`Monto para "${name}" ($):`));
-  if(!m||isNaN(m)||m<=0) return;
-  await addEntry({type:'egreso',concepto:name,categoria:cat,monto:m,pago:'Efectivo',day:state.currentDay,ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
-  toast(`✓ ${name} —${fmt(m)}`);
-}
-window.registrarGasto = async function() {
-  const concepto=document.getElementById('g-concepto').value.trim();
-  const monto=parseFloat(document.getElementById('g-monto').value);
-  if(!concepto){toast('⚠️ Escribe el concepto');return;}
-  if(!monto||monto<=0){toast('⚠️ Escribe un monto válido');return;}
-  await addEntry({type:'egreso',concepto,categoria:document.getElementById('g-categoria').value,monto,pago:document.getElementById('g-pago').value,day:state.currentDay,ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
-  document.getElementById('g-concepto').value='';
-  document.getElementById('g-monto').value='';
-  toast(`✓ Gasto —${fmt(monto)}`);
+    guardados++;
+  }
+  gastoRows = [];
+  renderGastoRows();
+  toast(`✓ ${guardados} gasto${guardados!==1?'s':''} guardado${guardados!==1?'s':''}`);
 };
 
 // ─── BITÁCORA ────────────────────────────────────────────────
@@ -506,6 +610,7 @@ window.renderLog = function() {
         <span class="badge ${e.day==='Sábado'?'badge-sab':'badge-dom'}">${e.day.toUpperCase()}</span>
         <span class="badge ${catCls}" style="margin-left:3px">${e.categoria}</span>
         <span style="margin-left:4px">${e.pago} · ${e.ts}</span>
+        ${e.detalle?`<span style="display:block;margin-top:2px;color:var(--text-muted);font-size:9px">${e.detalle}</span>`:''}
       </div>
     </div>
     <div style="text-align:right">
