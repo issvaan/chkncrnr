@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CHKN CRNR — Control de Operaciones</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0f0e0b; --surface:#1a1814; --surface2:#252118; --border:#2e2a22;
+    --accent:#e8a020; --accent2:#c85a14; --text:#f0ead8; --text-muted:#7a7060;
+    --success:#5a9e5a; --danger:#c84a30; --sab:#e8a020; --dom:#5a8ec8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;font-size:14px}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:var(--text-muted);display:inline-block;margin-left:8px;transition:background 0.3s;vertical-align:middle}
+  .sync-dot.syncing{background:var(--accent);animation:pulse 1s infinite}
+  .sync-dot.synced{background:var(--success)}
+  .sync-dot.error{background:var(--danger)}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+  .loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:16px}
+  .loading-overlay.hidden{display:none}
+  .loading-logo{font-family:'Bebas Neue',sans-serif;font-size:36px;letter-spacing:4px;color:var(--accent)}
+  .loading-sub{font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);letter-spacing:1px}
+  .spinner{width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;justify-content:space-between;height:52px;position:sticky;top:0;z-index:100}
+  .logo{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:3px;color:var(--accent);display:flex;align-items:center}
+  .day-toggle{display:flex;gap:4px}
+  .day-btn{padding:5px 14px;border:1px solid var(--border);background:transparent;color:var(--text-muted);font-family:'DM Mono',monospace;font-size:11px;cursor:pointer;border-radius:4px;transition:all 0.15s;letter-spacing:1px}
+  .day-btn.active-sab{background:var(--sab);color:#000;border-color:var(--sab)}
+  .day-btn.active-dom{background:var(--dom);color:#fff;border-color:var(--dom)}
+  .tabs{display:flex;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto}
+  .tab{padding:10px 18px;font-size:12px;font-weight:500;letter-spacing:0.5px;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all 0.15s}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .content{padding:16px;max-width:640px;margin:0 auto}
+  .section{display:none;animation:fadeIn 0.2s ease}
+  .section.active{display:block}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+  .metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+  .metric-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px}
+  .metric-card.full{grid-column:1/-1}
+  .metric-label{font-size:10px;font-family:'DM Mono',monospace;letter-spacing:1px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase}
+  .metric-value{font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:1px;line-height:1}
+  .metric-value.green{color:var(--success)} .metric-value.red{color:var(--danger)} .metric-value.accent{color:var(--accent)}
+  .metric-sub{font-size:11px;color:var(--text-muted);margin-top:4px;font-family:'DM Mono',monospace}
+  .day-row{display:flex;gap:10px;margin-bottom:16px}
+  .day-card{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px}
+  .day-card.sab{border-top:2px solid var(--sab)} .day-card.dom{border-top:2px solid var(--dom)}
+  .day-title{font-size:10px;font-family:'DM Mono',monospace;letter-spacing:1px;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px}
+  .day-big{font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--text)}
+  .day-util{font-size:11px;margin-top:4px}
+  .prod-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+  .prod-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:8px 12px}
+  .prod-name{font-size:13px;font-weight:500} .prod-price{font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted)}
+  .prod-count-ctrl{display:flex;align-items:center;gap:8px}
+  .count-btn{width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:600;transition:background 0.1s}
+  .count-btn:hover{background:var(--accent);color:#000}
+  .count-display{font-family:'Bebas Neue',sans-serif;font-size:22px;min-width:28px;text-align:center;color:var(--accent)}
+  .section-title{font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;color:var(--text-muted);text-transform:uppercase;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+  .gasto-form{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px}
+  .form-row{display:flex;gap:8px;margin-bottom:8px} .form-row:last-child{margin-bottom:0}
+  .form-group{flex:1;display:flex;flex-direction:column;gap:4px}
+  .form-label{font-size:10px;letter-spacing:1px;color:var(--text-muted);font-family:'DM Mono',monospace;text-transform:uppercase}
+  select,input[type="text"],input[type="number"],input[type="date"]{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:13px;width:100%;outline:none;transition:border-color 0.15s;-webkit-appearance:none}
+  select:focus,input:focus{border-color:var(--accent)}
+  select option{background:var(--surface2)}
+  .quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+  .quick-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:8px 6px;border-radius:6px;font-size:11px;text-align:center;cursor:pointer;transition:all 0.1s;font-family:'DM Sans',sans-serif;line-height:1.3}
+  .quick-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .quick-btn .qb-name{font-weight:600;display:block} .quick-btn .qb-cat{color:var(--text-muted);font-size:9px;letter-spacing:0.5px}
+  .btn-primary{background:var(--accent);color:#000;border:none;padding:12px 20px;border-radius:6px;font-family:'DM Mono',monospace;font-size:12px;font-weight:500;letter-spacing:1px;cursor:pointer;width:100%;transition:background 0.15s;text-transform:uppercase}
+  .btn-primary:hover{background:#f0b030} .btn-primary:disabled{background:var(--border);color:var(--text-muted);cursor:not-allowed}
+  .btn-danger{background:transparent;color:var(--danger);border:1px solid var(--danger);padding:4px 10px;border-radius:4px;font-size:11px;cursor:pointer;font-family:'DM Mono',monospace}
+  .log-list{display:flex;flex-direction:column;gap:6px}
+  .log-entry{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .le-icon{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+  .le-icon.ingreso{background:var(--success)} .le-icon.egreso{background:var(--danger)}
+  .le-info{flex:1} .le-name{font-size:13px;font-weight:500}
+  .le-meta{font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace;margin-top:2px}
+  .le-amount{font-family:'Bebas Neue',sans-serif;font-size:18px}
+  .le-amount.ingreso{color:var(--success)} .le-amount.egreso{color:var(--danger)}
+  .badge{font-size:9px;font-family:'DM Mono',monospace;letter-spacing:0.5px;padding:2px 6px;border-radius:3px;text-transform:uppercase}
+  .badge-sab{background:rgba(232,160,32,0.15);color:var(--sab)} .badge-dom{background:rgba(90,142,200,0.15);color:var(--dom)}
+  .badge-inv{background:rgba(232,160,32,0.1);color:var(--accent)} .badge-op{background:rgba(90,158,90,0.1);color:var(--success)}
+  .badge-nom{background:rgba(200,90,20,0.1);color:var(--accent2)} .badge-per{background:rgba(122,112,96,0.15);color:var(--text-muted)}
+  .pago-row{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;margin-bottom:6px}
+  .pago-label{font-size:12px;color:var(--text-muted);font-family:'DM Mono',monospace}
+  .pago-val{font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--text)}
+  .nomina-person{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:10px 12px;margin-bottom:6px}
+  .np-name{font-weight:600;font-size:13px}
+  .np-amount-input{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:5px;font-family:'DM Mono',monospace;font-size:13px;width:100px;text-align:right}
+  .categ-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
+  .categ-row:last-child{border-bottom:none}
+  .categ-name{font-size:12px} .categ-val{font-family:'DM Mono',monospace;font-size:12px;color:var(--text-muted)}
+  .prog-bar{height:4px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden}
+  .prog-fill{height:100%;background:var(--accent);border-radius:2px;transition:width 0.4s ease}
+  .prog-fill.red{background:var(--danger)}
+  .empty-state{text-align:center;padding:32px 16px;color:var(--text-muted);font-size:12px;font-family:'DM Mono',monospace}
+  .divider{height:1px;background:var(--border);margin:16px 0}
+  .semana-ctrl{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:16px}
+  .semana-ctrl label{font-size:10px;font-family:'DM Mono',monospace;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);color:var(--text);padding:10px 18px;border-radius:8px;font-size:13px;font-family:'DM Mono',monospace;transition:transform 0.3s ease;z-index:999;white-space:nowrap}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  @media(max-width:400px){.quick-grid{grid-template-columns:repeat(2,1fr)}.form-row{flex-direction:column}}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading">
+  <div class="loading-logo">🔥 CHKN CRNR</div>
+  <div class="spinner"></div>
+  <div class="loading-sub">Conectando con Firebase...</div>
+</div>
+
+<div class="header">
+  <div class="logo">🔥 CHKN CRNR <span class="sync-dot" id="syncDot"></span></div>
+  <div class="day-toggle">
+    <button class="day-btn active-sab" id="btnSab" onclick="setDay('Sábado')">SAB</button>
+    <button class="day-btn" id="btnDom" onclick="setDay('Domingo')">DOM</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('dash')">Dashboard</div>
+  <div class="tab" onclick="showTab('ventas')">Ventas</div>
+  <div class="tab" onclick="showTab('gastos')">Gastos</div>
+  <div class="tab" onclick="showTab('log')">Bitácora</div>
+  <div class="tab" onclick="showTab('nomina')">Nómina</div>
+</div>
+
+<div class="content">
+
+  <!-- DASHBOARD -->
+  <div id="sec-dash" class="section active">
+    <div class="semana-ctrl">
+      <label>Semana</label>
+      <input type="date" id="semana-date" onchange="cambiarSemana()">
+    </div>
+    <div class="metrics-grid">
+      <div class="metric-card full">
+        <div class="metric-label">Utilidad del Fin de Semana</div>
+        <div class="metric-value green" id="m-utilidad" style="font-size:40px">$0</div>
+        <div class="prog-bar"><div class="prog-fill" id="util-prog" style="width:0%"></div></div>
+        <div class="metric-sub" id="util-sub">0 ventas · $0 ingresos · $0 gastos</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Ingresos</div>
+        <div class="metric-value accent" id="m-ingresos">$0</div>
+        <div class="metric-sub" id="m-ing-sub">Sáb $0 · Dom $0</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Gastos</div>
+        <div class="metric-value red" id="m-gastos">$0</div>
+        <div class="metric-sub">Inv · Op · Nómina</div>
+      </div>
+    </div>
+    <div class="day-row">
+      <div class="day-card sab">
+        <div class="day-title">SÁBADO</div>
+        <div class="day-big" id="dash-sab-ing">$0</div>
+        <div class="day-util" id="dash-sab-util"></div>
+      </div>
+      <div class="day-card dom">
+        <div class="day-title">DOMINGO</div>
+        <div class="day-big" id="dash-dom-ing">$0</div>
+        <div class="day-util" id="dash-dom-util"></div>
+      </div>
+    </div>
+    <div class="section-title">Ventas por Producto</div>
+    <div id="dash-productos" class="prod-list"></div>
+    <div class="section-title">Forma de Pago</div>
+    <div id="dash-pagos"></div>
+    <div class="section-title">Gastos por Categoría</div>
+    <div id="dash-categorias" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px"></div>
+    <div style="margin-top:16px;text-align:center">
+      <button class="btn-danger" onclick="confirmarReset()">Reiniciar Semana</button>
+    </div>
+  </div>
+
+  <!-- VENTAS -->
+  <div id="sec-ventas" class="section">
+    <div class="section-title">
+      Registrar Venta
+      <span id="venta-day-badge" class="badge badge-sab">SÁBADO</span>
+    </div>
+    <div class="prod-list" id="venta-productos"></div>
+    <div class="divider"></div>
+    <div class="gasto-form">
+      <div class="form-label" style="margin-bottom:8px">Forma de Pago</div>
+      <select id="venta-pago">
+        <option value="Efectivo">💵 Efectivo</option>
+        <option value="Terminal">💳 Terminal PayPal</option>
+        <option value="Transferencia">📱 Transferencia SPEI</option>
+        <option value="DiDi">🟣 DiDi Pay</option>
+      </select>
+    </div>
+    <button class="btn-primary" id="btn-venta" onclick="registrarVenta()">Registrar Venta →</button>
+    <div style="margin-top:10px;font-size:11px;color:var(--text-muted);text-align:center;font-family:'DM Mono',monospace">
+      <span id="venta-preview">$0 · 0 productos</span>
+    </div>
+  </div>
+
+  <!-- GASTOS -->
+  <div id="sec-gastos" class="section">
+    <div class="section-title">
+      Registrar Gasto
+      <span id="gasto-day-badge" class="badge badge-sab">SÁBADO</span>
+    </div>
+    <div style="margin-bottom:12px">
+      <div class="form-label" style="margin-bottom:8px">Inversión (Insumos)</div>
+      <div class="quick-grid" id="quick-inversion"></div>
+    </div>
+    <div style="margin-bottom:12px">
+      <div class="form-label" style="margin-bottom:8px">Gastos Operativos</div>
+      <div class="quick-grid" id="quick-operativos"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="section-title" style="font-size:13px">Gasto Personalizado</div>
+    <div class="gasto-form">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Concepto</label>
+          <input type="text" id="g-concepto" placeholder="ej. Carbón, Gas...">
+        </div>
+        <div class="form-group" style="max-width:110px">
+          <label class="form-label">Monto ($)</label>
+          <input type="number" id="g-monto" placeholder="0" min="0">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Categoría</label>
+          <select id="g-categoria">
+            <option value="Inversión">🥩 Inversión</option>
+            <option value="Gastos Operativos">⚙️ Gastos Operativos</option>
+            <option value="Gastos Personales">👤 Gastos Personales</option>
+            <option value="Nómina">💰 Nómina</option>
+          </select>
+        </div>
+        <div class="form-group" style="max-width:130px">
+          <label class="form-label">Forma de Pago</label>
+          <select id="g-pago">
+            <option value="Efectivo">Efectivo</option>
+            <option value="Transferencia">Transferencia</option>
+            <option value="Terminal">Terminal</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="registrarGasto()">Registrar Gasto →</button>
+    </div>
+  </div>
+
+  <!-- BITÁCORA -->
+  <div id="sec-log" class="section">
+    <div class="section-title">
+      Bitácora
+      <select id="log-filter" onchange="renderLog()" style="font-size:11px;padding:4px 8px;width:auto">
+        <option value="all">Todo</option>
+        <option value="ingreso">Ingresos</option>
+        <option value="egreso">Gastos</option>
+        <option value="Sábado">Sábado</option>
+        <option value="Domingo">Domingo</option>
+      </select>
+    </div>
+    <div class="log-list" id="log-list"></div>
+    <div id="log-empty" class="empty-state" style="display:none">Sin movimientos registrados.</div>
+  </div>
+
+  <!-- NÓMINA -->
+  <div id="sec-nomina" class="section">
+    <div class="section-title">Nómina del Fin de Semana</div>
+    <div id="nomina-list"></div>
+    <div class="divider"></div>
+    <div class="metric-card">
+      <div class="metric-label">Total Nómina</div>
+      <div class="metric-value accent" id="nomina-total">$0</div>
+    </div>
+    <div style="margin-top:12px">
+      <button class="btn-primary" onclick="guardarNomina()">Guardar Nómina →</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, deleteDoc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCFHVdz25PJAy8wNefiQGrt_DM2nZ_11e0",
+  authDomain: "chkncrnr.firebaseapp.com",
+  projectId: "chkncrnr",
+  storageBucket: "chkncrnr.firebasestorage.app",
+  messagingSenderId: "212237026411",
+  appId: "1:212237026411:web:5a57d5c098368500699d2e"
+};
+
+const fbApp = initializeApp(firebaseConfig);
+const db = getFirestore(fbApp);
+
+// ─── DATOS ───────────────────────────────────────────────────
+const PRODUCTS = [
+  {id:'pollo',name:'Pollo Entero',price:240},
+  {id:'medio',name:'½ Pollo',price:125},
+  {id:'cuarto',name:'¼ Pollo',price:65},
+  {id:'pollo_solo',name:'Pollo Solo',price:190},
+  {id:'papas',name:'Papas',price:60},
+  {id:'jalapenos',name:'Jalapeños',price:35},
+  {id:'quesadilla',name:'Quesadilla',price:25},
+  {id:'papa_cam',name:'Papa Camarón',price:80},
+  {id:'arroz',name:'Arroz',price:30},
+  {id:'spaghetti',name:'Spaghetti',price:30},
+];
+const QUICK_INV = ['Pollo','Jamón','Tocino','Chorizo','Q. Manchego','Q. Crema','Crema','Mantequilla','Papa','Jitomate','Tomate','Zanahoria','Cebolla','Champiñón','Jalapeño','Ajo','Guajillo','Pasilla','Ancho','Leche','Arroz','Spaghetti','Aceite','Caldo Pollo','Tortillas','Refresco'];
+const QUICK_OP = ['Carbón','Gas','Servilletas','Bolsas','Aluminio','Jabón','Trapos','Agua','Uber/Taxi','Tienda','Cafetería','Camarón'];
+const PERSONAS = ['Natty','Fernanda','Itzvan','Natalie'];
+
+// ─── ESTADO ──────────────────────────────────────────────────
+const state = {
+  currentDay: 'Sábado',
+  semanaId: '',
+  entries: [],
+  counts: {},
+  nomina: {Natty:0,Fernanda:0,Itzvan:0,Natalie:0},
+};
+let unsubEntries = null;
+
+// ─── HELPERS ─────────────────────────────────────────────────
+const fmt = n => '$' + Math.abs(n).toLocaleString('es-MX',{minimumFractionDigits:0,maximumFractionDigits:0});
+const fmtSigned = n => (n>=0?'+':'-') + fmt(n);
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+function sync(s) {
+  document.getElementById('syncDot').className = 'sync-dot ' + s;
+}
+function getSemanaId(dateStr) {
+  const d = new Date(dateStr+'T12:00:00');
+  const day = d.getDay();
+  const diff = day===6?0:day===0?-1:6-day;
+  d.setDate(d.getDate()+diff);
+  return `semana_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+}
+function todaySaturday() {
+  const t = new Date(), d = t.getDay();
+  t.setDate(t.getDate()+(d===6?0:d===0?-1:6-d));
+  return t.toISOString().split('T')[0];
+}
+
+// ─── FIREBASE ────────────────────────────────────────────────
+async function addEntry(e) {
+  sync('syncing');
+  try {
+    await addDoc(collection(db, state.semanaId,'data','entries'), e);
+    sync('synced');
+  } catch(err) { sync('error'); toast('⚠️ Error al guardar'); throw err; }
+}
+async function removeEntry(id) {
+  sync('syncing');
+  try {
+    await deleteDoc(doc(db, state.semanaId,'data','entries',id));
+    sync('synced');
+  } catch(err) { sync('error'); toast('⚠️ Error al eliminar'); }
+}
+async function loadNomina() {
+  try {
+    const snap = await getDoc(doc(db, state.semanaId,'nomina'));
+    state.nomina = snap.exists() ? snap.data() : {Natty:0,Fernanda:0,Itzvan:0,Natalie:0};
+  } catch(e) {}
+}
+async function persistNomina() {
+  sync('syncing');
+  try { await setDoc(doc(db, state.semanaId,'nomina'), state.nomina); sync('synced'); }
+  catch(e) { sync('error'); }
+}
+function subscribeEntries() {
+  if(unsubEntries) unsubEntries();
+  unsubEntries = onSnapshot(
+    collection(db, state.semanaId,'data','entries'),
+    snap => { state.entries = snap.docs.map(d=>({...d.data(),_id:d.id})); renderDash(); renderLog(); sync('synced'); },
+    () => sync('error')
+  );
+}
+
+// ─── SEMANA ──────────────────────────────────────────────────
+window.cambiarSemana = async function() {
+  const v = document.getElementById('semana-date').value;
+  if(!v) return;
+  state.semanaId = getSemanaId(v);
+  await loadNomina();
+  subscribeEntries();
+};
+
+// ─── TABS / DAYS ─────────────────────────────────────────────
+window.showTab = function(tab) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  const tabs=['dash','ventas','gastos','log','nomina'];
+  document.querySelectorAll('.tab')[tabs.indexOf(tab)].classList.add('active');
+  document.getElementById('sec-'+tab).classList.add('active');
+  if(tab==='ventas') renderVentas();
+  if(tab==='gastos') renderGastos();
+  if(tab==='log') renderLog();
+  if(tab==='nomina') renderNomina();
+};
+window.setDay = function(day) {
+  state.currentDay = day;
+  document.getElementById('btnSab').className='day-btn'+(day==='Sábado'?' active-sab':'');
+  document.getElementById('btnDom').className='day-btn'+(day==='Domingo'?' active-dom':'');
+  ['venta','gasto'].forEach(p=>{
+    const el=document.getElementById(p+'-day-badge');
+    if(el){el.textContent=day.toUpperCase();el.className='badge '+(day==='Sábado'?'badge-sab':'badge-dom');}
+  });
+};
+
+// ─── VENTAS ──────────────────────────────────────────────────
+function renderVentas() {
+  const c = document.getElementById('venta-productos'); c.innerHTML='';
+  PRODUCTS.forEach(p=>{
+    const cnt=state.counts[p.id]||0;
+    const d=document.createElement('div'); d.className='prod-row';
+    d.innerHTML=`<div><div class="prod-name">${p.name}</div><div class="prod-price">${fmt(p.price)} c/u</div></div>
+    <div class="prod-count-ctrl">
+      <button class="count-btn" onclick="changeCount('${p.id}',-1)">−</button>
+      <div class="count-display" id="cnt-${p.id}">${cnt}</div>
+      <button class="count-btn" onclick="changeCount('${p.id}',1)">+</button>
+    </div>`;
+    c.appendChild(d);
+  });
+  updatePreview();
+}
+window.changeCount = function(id,delta) {
+  state.counts[id]=Math.max(0,(state.counts[id]||0)+delta);
+  const el=document.getElementById('cnt-'+id); if(el) el.textContent=state.counts[id];
+  updatePreview();
+};
+function updatePreview() {
+  let total=0,count=0;
+  PRODUCTS.forEach(p=>{const c=state.counts[p.id]||0;total+=c*p.price;count+=c;});
+  document.getElementById('venta-preview').textContent=`${fmt(total)} · ${count} producto${count!==1?'s':''}`;
+}
+window.registrarVenta = async function() {
+  let total=0,items=[];
+  PRODUCTS.forEach(p=>{const c=state.counts[p.id]||0;if(c>0){total+=c*p.price;items.push(`${c}x ${p.name}`);}});
+  if(!total){toast('⚠️ Selecciona al menos un producto');return;}
+  const btn=document.getElementById('btn-venta'); btn.disabled=true;
+  try {
+    await addEntry({type:'ingreso',concepto:items.join(', '),categoria:'Venta',monto:total,pago:document.getElementById('venta-pago').value,day:state.currentDay,ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
+    state.counts={};renderVentas();toast(`✓ Venta ${fmt(total)}`);
+  } finally { btn.disabled=false; }
+};
+
+// ─── GASTOS ──────────────────────────────────────────────────
+function renderGastos() {
+  const buildGrid = (ids,items,cat) => {
+    const g=document.getElementById(ids); g.innerHTML='';
+    items.forEach(name=>{
+      const b=document.createElement('button'); b.className='quick-btn';
+      b.innerHTML=`<span class="qb-name">${name}</span><span class="qb-cat">${cat}</span>`;
+      b.onclick=()=>quickGasto(name,cat==='INVERSIÓN'?'Inversión':'Gastos Operativos');
+      g.appendChild(b);
+    });
+  };
+  buildGrid('quick-inversion',QUICK_INV,'INVERSIÓN');
+  buildGrid('quick-operativos',QUICK_OP,'OPERATIVO');
+}
+async function quickGasto(name,cat) {
+  const m=parseFloat(prompt(`Monto para "${name}" ($):`));
+  if(!m||isNaN(m)||m<=0) return;
+  await addEntry({type:'egreso',concepto:name,categoria:cat,monto:m,pago:'Efectivo',day:state.currentDay,ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
+  toast(`✓ ${name} —${fmt(m)}`);
+}
+window.registrarGasto = async function() {
+  const concepto=document.getElementById('g-concepto').value.trim();
+  const monto=parseFloat(document.getElementById('g-monto').value);
+  if(!concepto){toast('⚠️ Escribe el concepto');return;}
+  if(!monto||monto<=0){toast('⚠️ Escribe un monto válido');return;}
+  await addEntry({type:'egreso',concepto,categoria:document.getElementById('g-categoria').value,monto,pago:document.getElementById('g-pago').value,day:state.currentDay,ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
+  document.getElementById('g-concepto').value='';
+  document.getElementById('g-monto').value='';
+  toast(`✓ Gasto —${fmt(monto)}`);
+};
+
+// ─── BITÁCORA ────────────────────────────────────────────────
+window.renderLog = function() {
+  const filter=document.getElementById('log-filter').value;
+  let entries=[...state.entries].sort((a,b)=>b.createdAt-a.createdAt);
+  if(filter==='ingreso') entries=entries.filter(e=>e.type==='ingreso');
+  else if(filter==='egreso') entries=entries.filter(e=>e.type==='egreso');
+  else if(filter==='Sábado'||filter==='Domingo') entries=entries.filter(e=>e.day===filter);
+  const list=document.getElementById('log-list'), empty=document.getElementById('log-empty');
+  list.innerHTML='';
+  if(!entries.length){empty.style.display='block';return;} empty.style.display='none';
+  entries.forEach(e=>{
+    const catCls=e.categoria==='Inversión'?'badge-inv':e.categoria==='Gastos Operativos'?'badge-op':e.categoria==='Nómina'?'badge-nom':'badge-per';
+    const d=document.createElement('div'); d.className='log-entry';
+    d.innerHTML=`<div class="le-icon ${e.type}"></div>
+    <div class="le-info">
+      <div class="le-name">${e.concepto}</div>
+      <div class="le-meta">
+        <span class="badge ${e.day==='Sábado'?'badge-sab':'badge-dom'}">${e.day.toUpperCase()}</span>
+        <span class="badge ${catCls}" style="margin-left:3px">${e.categoria}</span>
+        <span style="margin-left:4px">${e.pago} · ${e.ts}</span>
+      </div>
+    </div>
+    <div style="text-align:right">
+      <div class="le-amount ${e.type}">${e.type==='ingreso'?'+':'-'}${fmt(e.monto)}</div>
+      <button class="btn-danger" style="margin-top:4px;font-size:9px;padding:2px 6px" onclick="borrarEntry('${e._id}')">✕</button>
+    </div>`;
+    list.appendChild(d);
+  });
+};
+window.borrarEntry = async function(id) {
+  if(!confirm('¿Eliminar este movimiento?')) return;
+  await removeEntry(id);
+};
+
+// ─── NÓMINA ──────────────────────────────────────────────────
+function renderNomina() {
+  const list=document.getElementById('nomina-list'); list.innerHTML='';
+  PERSONAS.forEach(p=>{
+    const d=document.createElement('div'); d.className='nomina-person';
+    d.innerHTML=`<div><div class="np-name">${p}</div><div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">Nómina semanal</div></div>
+    <input type="number" class="np-amount-input" id="nom-${p}" value="${state.nomina[p]||''}" placeholder="$0" min="0" oninput="updateNomTotal()">`;
+    list.appendChild(d);
+  });
+  updateNomTotal();
+}
+window.updateNomTotal = function() {
+  let t=0; PERSONAS.forEach(p=>{t+=parseFloat(document.getElementById('nom-'+p)?.value)||0;});
+  document.getElementById('nomina-total').textContent=fmt(t);
+};
+window.guardarNomina = async function() {
+  PERSONAS.forEach(p=>{state.nomina[p]=parseFloat(document.getElementById('nom-'+p)?.value)||0;});
+  const old=state.entries.filter(e=>e.categoria==='Nómina');
+  for(const e of old) await removeEntry(e._id);
+  for(const p of PERSONAS) {
+    if(state.nomina[p]>0) await addEntry({type:'egreso',concepto:`Nómina — ${p}`,categoria:'Nómina',monto:state.nomina[p],pago:'Efectivo',day:'Domingo',ts:new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),createdAt:Date.now()});
+  }
+  await persistNomina();
+  toast(`✓ Nómina guardada — ${fmt(PERSONAS.reduce((s,p)=>s+state.nomina[p],0))}`);
+};
+
+// ─── DASHBOARD ───────────────────────────────────────────────
+function renderDash() {
+  let ingSab=0,ingDom=0,gasSab=0,gasDom=0,pagos={},cats={},pCounts={},pTotals={},vtCount=0;
+  state.entries.forEach(e=>{
+    if(e.type==='ingreso'){
+      if(e.day==='Sábado') ingSab+=e.monto; else ingDom+=e.monto;
+      pagos[e.pago]=(pagos[e.pago]||0)+e.monto; vtCount++;
+      e.concepto.split(', ').forEach(part=>{
+        const m=part.match(/^(\d+)x (.+)$/);
+        if(m){const cnt=parseInt(m[1]),name=m[2];pCounts[name]=(pCounts[name]||0)+cnt;const prod=PRODUCTS.find(p=>p.name===name);if(prod)pTotals[name]=(pTotals[name]||0)+cnt*prod.price;}
+      });
+    } else {
+      if(e.day==='Sábado') gasSab+=e.monto; else gasDom+=e.monto;
+      cats[e.categoria]=(cats[e.categoria]||0)+e.monto;
+    }
+  });
+  const tIng=ingSab+ingDom,tGas=gasSab+gasDom,util=tIng-tGas;
+  const mUtil=document.getElementById('m-utilidad');
+  mUtil.textContent=fmt(util); mUtil.className='metric-value '+(util>=0?'green':'red');
+  document.getElementById('util-prog').style.width=(tIng>0?Math.min(100,util/tIng*100):0)+'%';
+  document.getElementById('util-prog').className='prog-fill'+(util<0?' red':'');
+  document.getElementById('util-sub').textContent=`${vtCount} ventas · ${fmt(tIng)} ingresos · ${fmt(tGas)} gastos`;
+  document.getElementById('m-ingresos').textContent=fmt(tIng);
+  document.getElementById('m-ing-sub').textContent=`Sáb ${fmt(ingSab)} · Dom ${fmt(ingDom)}`;
+  document.getElementById('m-gastos').textContent=fmt(tGas);
+  document.getElementById('dash-sab-ing').textContent=fmt(ingSab);
+  const uSab=ingSab-gasSab;
+  document.getElementById('dash-sab-util').innerHTML=`<span style="color:${uSab>=0?'var(--success)':'var(--danger)'}">${fmtSigned(uSab)} utilidad</span>`;
+  document.getElementById('dash-dom-ing').textContent=fmt(ingDom);
+  const uDom=ingDom-gasDom;
+  document.getElementById('dash-dom-util').innerHTML=`<span style="color:${uDom>=0?'var(--success)':'var(--danger)'}">${fmtSigned(uDom)} utilidad</span>`;
+  // Productos
+  const dProd=document.getElementById('dash-productos'); dProd.innerHTML='';
+  const prods=PRODUCTS.filter(p=>pCounts[p.name]).sort((a,b)=>(pTotals[b.name]||0)-(pTotals[a.name]||0));
+  if(!prods.length) dProd.innerHTML='<div class="empty-state">Sin ventas registradas</div>';
+  prods.forEach(p=>{
+    const d=document.createElement('div'); d.className='prod-row';
+    d.innerHTML=`<div><div class="prod-name">${p.name}</div><div class="prod-price">${pCounts[p.name]} unidades</div></div><div style="text-align:right"><div style="font-family:'Bebas Neue',sans-serif;font-size:20px;color:var(--success)">${fmt(pTotals[p.name]||0)}</div><div class="prod-price">${fmt(p.price)} c/u</div></div>`;
+    dProd.appendChild(d);
+  });
+  // Pagos
+  const dPagos=document.getElementById('dash-pagos'); dPagos.innerHTML='';
+  const icons={Efectivo:'💵',Terminal:'💳',Transferencia:'📱',DiDi:'🟣'};
+  ['Efectivo','Terminal','Transferencia','DiDi'].forEach(pg=>{
+    if(pagos[pg]){const d=document.createElement('div');d.className='pago-row';d.innerHTML=`<span class="pago-label">${icons[pg]} ${pg}</span><span class="pago-val">${fmt(pagos[pg])}</span>`;dPagos.appendChild(d);}
+  });
+  if(!Object.keys(pagos).length) dPagos.innerHTML='<div class="empty-state">Sin ingresos</div>';
+  // Categorías
+  const dCat=document.getElementById('dash-categorias'); dCat.innerHTML=''; let hasAny=false;
+  ['Inversión','Gastos Operativos','Nómina','Gastos Personales'].forEach(cat=>{
+    if(cats[cat]){hasAny=true;const pct=tGas>0?(cats[cat]/tGas*100).toFixed(0):0;const d=document.createElement('div');d.className='categ-row';d.innerHTML=`<span class="categ-name">${cat}</span><span class="categ-val">${fmt(cats[cat])} <span style="color:var(--border)">(${pct}%)</span></span>`;dCat.appendChild(d);}
+  });
+  if(!hasAny) dCat.innerHTML='<div class="empty-state">Sin gastos registrados</div>';
+}
+
+// ─── RESET ───────────────────────────────────────────────────
+window.confirmarReset = function() {
+  if(!confirm('¿Eliminar todos los movimientos de esta semana? No se puede deshacer.')) return;
+  resetSemana();
+};
+async function resetSemana() {
+  sync('syncing');
+  for(const e of state.entries) await removeEntry(e._id);
+  state.nomina={Natty:0,Fernanda:0,Itzvan:0,Natalie:0};
+  await persistNomina();
+  toast('✓ Semana reiniciada');
+}
+
+// ─── INIT ────────────────────────────────────────────────────
+async function init() {
+  sync('syncing');
+  const sat = todaySaturday();
+  document.getElementById('semana-date').value = sat;
+  state.semanaId = getSemanaId(sat);
+  const today = new Date().getDay();
+  if(today===0) setDay('Domingo');
+  renderGastos();
+  await loadNomina();
+  subscribeEntries();
+  document.getElementById('loading').classList.add('hidden');
+}
+init();
+</script>
+</body>
+</html>
